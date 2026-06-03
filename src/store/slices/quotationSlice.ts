@@ -1,7 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
-import { Quotation, QuotationItem } from '@/types'
-import { generateId, generateQuotationNumber } from '@/utils/idGenerator'
-import dayjs from 'dayjs'
+import { Quotation } from '@/types'
 
 interface QuotationState {
   quotations: Quotation[]
@@ -13,61 +11,31 @@ const initialState: QuotationState = {
   quotationCounter: 0,
 }
 
-const calcTotals = (items: QuotationItem[], taxRate: number) => {
-  const subtotal = items.reduce((sum, item) => sum + item.amount, 0)
-  const tax = Math.round(subtotal * (taxRate / 100))
-  return { subtotal, tax, totalAmount: subtotal + tax }
+/** 從報價單號（QT-YYYYMM-XXXX）解析序號 */
+const extractCounter = (quotationNumber: string): number => {
+  const match = quotationNumber.match(/-(\d+)$/)
+  return match ? parseInt(match[1], 10) : 0
 }
 
 const quotationSlice = createSlice({
   name: 'quotation',
   initialState,
   reducers: {
-    addQuotation: (
-      state,
-      action: PayloadAction<
-        Omit<
-          Quotation,
-          'id' | 'quotationNumber' | 'subtotal' | 'tax' | 'totalAmount' | 'createdAt' | 'updatedAt'
-        >
-      >,
-    ) => {
-      const now = dayjs().toISOString()
-      const counter = state.quotationCounter + 1
-      const { subtotal, tax, totalAmount } = calcTotals(
-        action.payload.items,
-        action.payload.taxRate,
+    /** 從 Supabase 批次載入，同時從最大序號還原計數器 */
+    setQuotations: (state, action: PayloadAction<Quotation[]>) => {
+      state.quotations = action.payload
+      state.quotationCounter = action.payload.reduce(
+        (max, q) => Math.max(max, extractCounter(q.quotationNumber)),
+        0,
       )
-      state.quotationCounter = counter
-      state.quotations.push({
-        ...action.payload,
-        id: generateId(),
-        quotationNumber: generateQuotationNumber(counter),
-        subtotal,
-        tax,
-        totalAmount,
-        createdAt: now,
-        updatedAt: now,
-      })
     },
-    updateQuotation: (
-      state,
-      action: PayloadAction<Omit<Quotation, 'subtotal' | 'tax' | 'totalAmount'>>,
-    ) => {
+    addQuotation: (state, action: PayloadAction<Quotation>) => {
+      state.quotations.push(action.payload)
+      state.quotationCounter = extractCounter(action.payload.quotationNumber)
+    },
+    updateQuotation: (state, action: PayloadAction<Quotation>) => {
       const index = state.quotations.findIndex(q => q.id === action.payload.id)
-      if (index !== -1) {
-        const { subtotal, tax, totalAmount } = calcTotals(
-          action.payload.items,
-          action.payload.taxRate,
-        )
-        state.quotations[index] = {
-          ...action.payload,
-          subtotal,
-          tax,
-          totalAmount,
-          updatedAt: dayjs().toISOString(),
-        }
-      }
+      if (index !== -1) state.quotations[index] = action.payload
     },
     deleteQuotation: (state, action: PayloadAction<string>) => {
       state.quotations = state.quotations.filter(q => q.id !== action.payload)
@@ -79,12 +47,17 @@ const quotationSlice = createSlice({
       const q = state.quotations.find(q => q.id === action.payload.id)
       if (q) {
         q.status = action.payload.status
-        q.updatedAt = dayjs().toISOString()
+        q.updatedAt = new Date().toISOString()
       }
     },
   },
 })
 
-export const { addQuotation, updateQuotation, deleteQuotation, updateQuotationStatus } =
-  quotationSlice.actions
+export const {
+  setQuotations,
+  addQuotation,
+  updateQuotation,
+  deleteQuotation,
+  updateQuotationStatus,
+} = quotationSlice.actions
 export default quotationSlice.reducer

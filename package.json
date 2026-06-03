@@ -17,6 +17,7 @@
     "@mui/material": "^6.1.6",
     "@mui/x-date-pickers": "^7.22.1",
     "@reduxjs/toolkit": "^2.3.0",
+    "@supabase/supabase-js": "^2.107.0",
     "dayjs": "^1.11.13",
     "formik": "^2.4.6",
     "jspdf": "^2.5.2",

@@ -1,0 +1,9 @@
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+export const supabase = url && key ? createClient(url, key) : null
+
+/** 是否已設定 Supabase，未設定時退回 localStorage only 模式 */
+export const isSupabaseEnabled = Boolean(url && key)

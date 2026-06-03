@@ -1,7 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
+import dayjs from 'dayjs'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addVendor, updateVendor, deleteVendor } from '@/store/slices/vendorSlice'
 import { Vendor, VendorFormValues } from '@/types'
+import { generateId } from '@/utils/idGenerator'
+import { isSupabaseEnabled } from '@/lib/supabase'
+import { vendorService } from '@/services/vendorService'
+
+const sync = async (fn: () => Promise<void>) => {
+  if (!isSupabaseEnabled) return
+  try {
+    await fn()
+  } catch (e) {
+    console.error('[Supabase] vendor sync failed:', e)
+  }
+}
 
 export const useVendors = () => {
   const dispatch = useAppDispatch()
@@ -24,11 +37,31 @@ export const useVendors = () => {
   )
 
   const handleAdd = useCallback(
-    (values: VendorFormValues) => dispatch(addVendor(values)),
+    (values: VendorFormValues) => {
+      const now = dayjs().toISOString()
+      const newVendor: Vendor = { ...values, id: generateId(), createdAt: now, updatedAt: now }
+      dispatch(addVendor(newVendor))
+      sync(() => vendorService.create(newVendor))
+    },
     [dispatch],
   )
-  const handleUpdate = useCallback((vendor: Vendor) => dispatch(updateVendor(vendor)), [dispatch])
-  const handleDelete = useCallback((id: string) => dispatch(deleteVendor(id)), [dispatch])
+
+  const handleUpdate = useCallback(
+    (vendor: Vendor) => {
+      const updated = { ...vendor, updatedAt: dayjs().toISOString() }
+      dispatch(updateVendor(updated))
+      sync(() => vendorService.update(updated))
+    },
+    [dispatch],
+  )
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      dispatch(deleteVendor(id))
+      sync(() => vendorService.delete(id))
+    },
+    [dispatch],
+  )
 
   return {
     vendors,

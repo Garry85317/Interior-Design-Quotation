@@ -10,7 +10,6 @@ permissions:
   pages: write
   id-token: write
 
-# 同時只允許一個部署，新的 push 不會取消進行中的部署
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -33,6 +32,9 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
